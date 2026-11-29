@@ -4,7 +4,7 @@
 
 # Bayesian evidence and sampling methods
 * [Evolutionary MCMC](https://cdn.aaai.org/ICML/2003/ICML03-096.pdf) [reporter: "Уденеев Александр"] — [слайды](student_talks/sem_1/week_2_evolutionary_mcmc/evolutionary_mcmc_presentation.pdf), [исходники](https://github.com/intsystems/BMM/tree/main-26-27/student_talks/sem_1/week_2_evolutionary_mcmc)
-* [Is Gibbs sampling faster than Hamiltonian Monte Carlo on GLMs?](https://arxiv.org/pdf/2410.03630)  [reporter: Иванов Максим]
+* [Is Gibbs sampling faster than Hamiltonian Monte Carlo on GLMs?](https://arxiv.org/pdf/2410.03630)  [reporter: Maksim Ivanov]
 
 
 # Complexity
@@ -28,7 +28,7 @@
 * volunteer: Lina [RODEO](https://proceedings.neurips.cc/paper_files/paper/2022/file/a5a5b0ff87c59172a13342d428b1e033-Paper-Conference.pdf)
 
 # Graphical Models
-* [On the Unlikelihood of D-Separation](https://proceedings.mlr.press/v246/feigenbaum24a.html)
+* [On the Unlikelihood of D-Separation](https://proceedings.mlr.press/v246/feigenbaum24a.html) [reporter:  Maksim Ivanov]
   * Важно: на занятии почти не обсуждали d-separation. Нужнго ввести.
   * См. [Слайды прошлого года](https://github.com/intsystems/BMM/blob/main-24-25/slides/slides_8_graphical.pdf)
   * [Исходный учебник](https://archive.illc.uva.nl/cil/uploaded_files/inlineitem/Pearl_2009_Causality.pdf)
