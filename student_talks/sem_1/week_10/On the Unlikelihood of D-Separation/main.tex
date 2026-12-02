@@ -1,0 +1,237 @@
+\documentclass[aspectratio=169]{beamer}
+\usepackage[T1,T2A]{fontenc}
+\usepackage[main=russian,english]{babel}
+\usepackage{cmap}
+\usepackage{booktabs,amsmath,amssymb,graphicx}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,babel}
+\tikzset{
+  dag/.style={thick,>={Stealth[length=2mm]}},
+  vertex/.style={circle,draw,minimum size=7mm,inner sep=1pt},
+  observed/.style={vertex,fill=red!12,double,double distance=.7pt}
+}
+\usecolortheme{beaver}
+\usefonttheme[onlymath]{serif}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{footline}[page number]
+\setbeamertemplate{blocks}[rounded=true,shadow=true]
+\setbeamersize{text margin left=0.5cm,text margin right=0.5cm}
+\setbeamerfont{author}{size=\normalsize}
+\setbeamertemplate{enumerate item}{\insertenumlabel)}
+\newcommand{\paperfigure}[2]{\includegraphics[width=\linewidth,height=.63\textheight,keepaspectratio]{figures/#1.png}\par\smallskip{\scriptsize #2\par}}
+\title{On the Unlikelihood of D-Separation}
+\author{Авторы статьи: Itai Feigenbaum et al.}
+\institute{Иванов Максим, ИАД, МФТИ}
+\date{2026}
+
+\begin{document}
+
+\begin{frame}
+\thispagestyle{empty}
+\maketitle
+\end{frame}
+
+\begin{frame}{Когда можно удалить ребро?}
+Пусть жара повышает и продажи мороженого, и расход электричества на охлаждение. Между продажами и расходом возникает связь.
+\begin{block}{Мотивация}
+В модели, где температура --- единственная причина этой связи, продажи и расход независимы при условии известной температуры.
+\end{block}
+\begin{block}{Задача статьи}
+Оценить сложность поиска набора переменных, при условии которых две вершины независимы. Такой набор позволяет удалить ребро из восстанавливаемого скелета графа.
+\end{block}
+\end{frame}
+
+\begin{frame}{d-separation}
+Условиться на $Z$ значит зафиксировать значения переменных из $Z$. Множество $Z$ (без $X,Y$) d-разделяет $X$ и $Y$, если блокирует \alert{каждый} путь между ними, в том числе пути против стрелок.
+\medskip
+\begin{columns}[T,onlytextwidth]
+\begin{column}{.32\textwidth}\centering
+\textbf{Цепочка}\par\smallskip
+\begin{tikzpicture}[dag]
+\node[vertex] (x) at (0,0) {$X$};
+\node[vertex] (m) at (1.3,0) {$M$};
+\node[vertex] (y) at (2.6,0) {$Y$};
+\draw[->] (x) -- (m);
+\draw[->] (m) -- (y);
+\end{tikzpicture}\par
+\small $Z=\varnothing$: открыт\\
+$Z=\{M\}$: закрыт
+\end{column}
+\begin{column}{.32\textwidth}\centering
+\textbf{Общая причина}\par\smallskip
+\begin{tikzpicture}[dag]
+\node[vertex] (x) at (0,0) {$X$};
+\node[vertex] (m) at (1.3,.6) {$M$};
+\node[vertex] (y) at (2.6,0) {$Y$};
+\draw[->] (m) -- (x);
+\draw[->] (m) -- (y);
+\end{tikzpicture}\par
+\small $Z=\varnothing$: открыт\\
+$Z=\{M\}$: закрыт
+\end{column}
+\begin{column}{.32\textwidth}\centering
+\textbf{Коллайдер}\par\smallskip
+\begin{tikzpicture}[dag]
+\node[vertex] (x) at (0,0) {$X$};
+\node[vertex] (m) at (1.3,-.6) {$M$};
+\node[vertex] (y) at (2.6,0) {$Y$};
+\draw[->] (x) -- (m);
+\draw[->] (y) -- (m);
+\end{tikzpicture}\par
+\small $Z=\varnothing$: закрыт\\
+$Z=\{M\}$: открыт
+\end{column}
+\end{columns}
+\medskip
+\begin{block}{Правило для произвольного пути}
+Путь открыт, если все его неколлайдеры вне $Z$, а каждый коллайдер сам входит в $Z$ или имеет потомка в $Z$.
+\end{block}
+\end{frame}
+
+\begin{frame}{Постановка задачи}
+\begin{itemize}
+\item Рассматриваем ориентированный ациклический граф (DAG) с $n$ вершинами в фиксированном порядке. Каждая стрелка $v_i\to v_j$ при $i<j$ появляется независимо с вероятностью $p$.
+\item Фиксируем пару $X,Y$ и условимся, что прямого ребра нет. По теореме~6 для пары в DAG разделитель существует тогда и только тогда, когда вершины несмежны.
+\item Независимо от графа включаем каждую из остальных $n-2$ вершин в $Z$ с вероятностью $q$.
+\end{itemize}
+\begin{block}{Вопрос}
+Как зависит $\Pr(Z\text{ d-разделяет } X,Y\mid X,Y\text{ несмежны})$ от $n$ при фиксированных $p,q\in(0,1)$?
+\end{block}
+\end{frame}
+
+\begin{frame}{Вероятность убывает экспоненциально}
+Пусть $X=v_i$, $Y=v_j$, $i<j$. Обозначим через $P_{ij}$ вероятность d-разделения этой пары при условии отсутствия ребра. Случайны и граф, и $Z$.
+\begin{alertblock}{Теорема~12. Вероятность d-разделения}
+При независимом включении каждой вершины в $Z$ с вероятностью $q$ (кроме $X,Y$)
+\[
+P_{ij}\le (1-p^2 q)^{n-j}\bigl(1-p^2(1-q)\bigr)^{j-2}.
+\]
+\end{alertblock}
+\textbf{Следствие.} Для $r=p^2\min(q,1-q)$ имеем $P_{ij}\le (1-r)^{n-2}\le e^{-r(n-2)}$.
+\begin{block}{Численный пример}
+При $p=0{,}2$ и $q=1/2$ имеем $r=0{,}02$. При $n=100$ верхняя граница $0{,}98^{98}\approx0{,}138$, при $n=500$ она уже меньше $0{,}00005$.
+\end{block}
+При $q=1/2$ все $2^{n-2}$ подмножеств равновероятны.
+\end{frame}
+
+\begin{frame}{Идея доказательства теоремы~12}
+\begin{columns}[c,onlytextwidth]
+\begin{column}{.40\textwidth}\centering
+\begin{tikzpicture}[dag]
+\node[vertex] (x) at (0,0) {$X$};
+\node[vertex] (a) at (1.7,1.15) {$A$};
+\node[observed] (b) at (1.7,-1.15) {$B$};
+\node[vertex] (y) at (3.4,0) {$Y$};
+\draw[->] (x) -- (a);
+\draw[->] (a) -- (y);
+\draw[->] (x) -- (b);
+\draw[->] (y) -- (b);
+\end{tikzpicture}\par
+\small $Z=\{B\}$
+\end{column}
+\begin{column}{.56\textwidth}
+\textbf{Верхний путь открыт,} поскольку посредник $A$ вне $Z$. В случайной модели оба ребра возникают и $A$ оказывается вне $Z$ с вероятностью $p^2(1-q)$.\par\medskip
+\textbf{Нижний путь открыт,} поскольку коллайдер $B$ входит в $Z$. В случайной модели оба ребра возникают и $B$ попадает в $Z$ с вероятностью $p^2q$.
+\end{column}
+\end{columns}
+\begin{block}{Для неудачи достаточно одного открытого пути}
+Каждая середина использует свою пару рёбер и своё решение о включении в $Z$. Эти события независимы.
+\end{block}
+\end{frame}
+
+\begin{frame}{Поможет ли поиск среди малых множеств?}
+\begin{columns}[c,onlytextwidth]
+\begin{column}{.39\textwidth}\centering
+\begin{tikzpicture}[dag]
+\node[vertex] (x) at (0,0) {$X$};
+\node[vertex] (y) at (3.6,0) {$Y$};
+\foreach \k/\h in {1/1.1,2/0,3/-1.1}{
+  \node[observed] (m\k) at (1.8,\h) {$M_{\k}$};
+  \draw[->] (x) -- (m\k);
+  \draw[->] (m\k) -- (y);
+}
+\end{tikzpicture}\par
+\small Здесь обязательны все три посредника
+\end{column}
+\begin{column}{.58\textwidth}
+Пусть $X=v_i$, $Y=v_j$, $i<j$. До $v_j$ есть $j-2$ возможных середин, отличных от $X$. Каждая даёт неколлайдерный путь с вероятностью $p^2$.
+\[
+K\sim\mathrm{Bin}(j-2,p^2),
+\]
+где $K$ --- число таких путей. Чтобы закрыть их все, нужно включить каждую середину: $|Z|\ge K$.
+\end{column}
+\end{columns}
+\begin{alertblock}{Теорема~14. Вероятность существования малого разделителя}
+Пусть $\mu=\mathbb E K=(j-2)p^2$. При условии, что $X,Y$ несмежны, вероятность существования разделителя размера не более $\mu/2$ ограничена сверху величиной $e^{-\mu/8}$.
+\end{alertblock}
+\end{frame}
+
+\begin{frame}{Как часто случайное $Z$ подходит?}
+\begin{columns}
+\begin{column}{.56\textwidth}\centering
+\paperfigure{fig1}{}
+\end{column}
+\begin{column}{.41\textwidth}
+$p=0{,}05$. Для каждой из 100 несмежных пар проверяют 1000 наборов $Z$.\\[.6em]
+По горизонтали --- число вершин. По вертикали --- \alert{максимум} доли успехов среди пар.
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Хватает ли двух-трёх переменных?}
+\begin{columns}
+\begin{column}{.56\textwidth}\centering
+\paperfigure{fig3}{}
+\end{column}
+\begin{column}{.41\textwidth}
+Для 30 несмежных пар перебирают все $Z$ размера до 2 или до 3.\\[.6em]
+При $p=0{,}05$ и $0{,}1$ с ростом $n$ падает доля пар, для которых найден хотя бы один разделитель.
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{UniformSGS. Случайный перебор разделителей}
+Начинаем с полного неориентированного графа. Для каждой пары $X,Y$
+\begin{enumerate}
+\item Выбираем равномерно случайное ещё не проверенное множество $Z\subseteq V\setminus\{X,Y\}$.
+\item Спрашиваем оракул, d-разделяет ли $Z$ вершины $X,Y$.
+\item Если да, удаляем ребро $X-Y$ и переходим к следующей паре. Иначе продолжаем до исчерпания всех $2^{n-2}$ наборов.
+\end{enumerate}
+\begin{alertblock}{Теорема~22. Цена поиска при фиксированном $p$}
+Даже при отсутствии ребра ожидаемое число запросов до нахождения разделителя растёт экспоненциально с $n$.
+\end{alertblock}
+\small Если ребро существует, алгоритм проверяет все $2^{n-2}$ наборов. С безошибочным оракулом итоговый скелет восстанавливается точно.\par
+\end{frame}
+
+\begin{frame}{PC. Поиск среди текущих соседей}
+Начинаем с полного неориентированного графа. Пусть $\operatorname{Adj}(X)$ --- текущие соседи $X$, а $C_{\max}$ --- лимит размера набора.
+\begin{enumerate}
+\item Для пары $X,Y$ проверяем наборы $Z\subseteq\operatorname{Adj}(X)\setminus\{Y\}$ или $Z\subseteq\operatorname{Adj}(Y)\setminus\{X\}$, где $|Z|\le C_{\max}$.
+\item Найдя разделитель, удаляем ребро $X-Y$ и обновляем списки соседей.
+\item Если среди допустимых наборов разделитель не найден, сохраняем ребро.
+\end{enumerate}
+\begin{alertblock}{Теорема~20 и следствие~21. Цена ограничения поиска}
+При фиксированном $p$ малый лимит сохраняет много ложных рёбер. Достаточно большой лимит приводит с высокой вероятностью к экспоненциальному числу запросов для истинных рёбер.
+\end{alertblock}
+\end{frame}
+
+\begin{frame}{Что это означает для восстановления скелета}
+\begin{block}{PC}
+PC начинает с полного скелета и ищет разделители среди подмножеств соседей. При фиксированном $p$ малый лимит размера $Z$ оставляет много лишних рёбер, а достаточно большой лимит ведёт к экспоненциальному числу проверок истинных рёбер.
+\end{block}
+\begin{block}{UniformSGS}
+UniformSGS проверяет подмножества в случайном порядке без повторений до первого разделителя. При фиксированном $p$ даже для несмежной пары ожидаемое число запросов растёт экспоненциально.
+\end{block}
+\end{frame}
+
+\begin{frame}{Итог}
+\begin{enumerate}
+\item Отсутствие ребра гарантирует существование разделителя. При фиксированной плотности случайно выбранный набор всё реже оказывается подходящим.
+\item Уже пути длины два объясняют экспоненциальную оценку. Для многих пар они также задают нижнюю границу размера разделителя.
+\item Даже при безошибочной проверке d-разделения поиск требует большого числа запросов или оставляет лишние рёбра.
+\end{enumerate}
+\vfill
+\small I. Feigenbaum и др. \textit{On the Unlikelihood of D-Separation}. PGM 2024, PMLR 246, с.~70--92.\\
+\url{https://proceedings.mlr.press/v246/feigenbaum24a.html}
+\end{frame}
+\end{document}
