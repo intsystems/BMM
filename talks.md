@@ -42,3 +42,4 @@
 * volunteer: Данила Черноусов
 * volunteer: Иконников Марк
 * volunteer: Дементьев Сергей
+* volunteer: Даниил Казачков
