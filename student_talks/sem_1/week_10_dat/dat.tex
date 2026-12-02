@@ -1,0 +1,140 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Boadilla}
+\usecolortheme{default}
+\setbeamertemplate{blocks}[rounded][shadow=true]
+\usepackage{fontspec,amsmath,amssymb,booktabs,tikz}
+\setsansfont{DejaVu Sans}
+\definecolor{lav}{RGB}{215,215,237}
+\definecolor{deep}{RGB}{40,38,128}
+\setbeamercolor{structure}{fg=deep}
+\setbeamercolor{frametitle}{fg=black,bg=lav}
+\setbeamercolor{title}{fg=black,bg=lav}
+\setbeamercolor{block title}{fg=white,bg=deep}
+\setbeamercolor{block body}{fg=black,bg=lav!55}
+\setbeamercolor{block title alerted}{fg=white,bg=red!80!black}
+\setbeamercolor{block body alerted}{fg=black,bg=red!7}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{footline}{\hfill\scriptsize\insertframenumber~/~\inserttotalframenumber\hspace{1em}\vspace{.5em}}
+\setbeamersize{text margin left=3mm,text margin right=3mm}
+\newcommand{\E}{\mathbb E}
+\newcommand{\pd}{p_{\mathrm{data}}}
+\newcommand{\src}[1]{\par\vfill{\tiny\color{gray}Yin et al., ICLR 2026, #1}}
+\title{Scalable Energy-Based Models via Adversarial Training}
+\subtitle{Unifying Discrimination and Generation\\Yin, Zhang, Steele, Shavit, Wang — ICLR 2026}
+\author{Chirkov George}
+\date{2026}
+\begin{document}
+\begin{frame}\titlepage\end{frame}
+\begin{frame}{Почему трудно совместить классификацию и генерацию?}
+Классификатор учит $p_\theta(y\mid x)$, генеративная модель — $p_\theta(x)$. Хотим одну сеть для обеих задач.
+\begin{alertblock}{Идея DAT}Использовать adversarial training не только для робастности классификатора, но и для обучения энергетической функции.\end{alertblock}
+\begin{columns}[T]\column{.48\textwidth}
+\structure{Предыдущие подходы}\begin{itemize}
+\item JEM: логиты как энергия, но SGLD нестабилен.
+\item AT-EBM: BCE и PGD вместо SGLD, явный штраф $R_1$.
+\item EGC: гибрид на основе diffusion.
+\end{itemize}\column{.48\textwidth}
+\structure{Вклад статьи}\begin{enumerate}
+\item Стабильное обучение энергии через BCE и PGD.
+\item Робастная классификация и неявная регуляризация.
+\item Два этапа обучения; масштабирование до ImageNet.
+\end{enumerate}\end{columns}\src{§1–2}
+\end{frame}
+\begin{frame}{Как классификатор задаёт совместное распределение?}
+Логиты сети $f_\theta(x)\in\mathbb R^K$ интерпретируются как отрицательная энергия:
+\[E_\theta(x,y)=-f_\theta(x)_y,\qquad p_\theta(x,y)=\frac{e^{f_\theta(x)_y}}{Z(\theta)}.\]
+Маргинализация по классам даёт
+\[p_\theta(x)=\frac{\sum_y e^{f_\theta(x)_y}}{Z(\theta)},\qquad E_\theta(x)=-\log\sum_y e^{f_\theta(x)_y}.\]
+\begin{block}{Joint Energy-Based Model (JEM)}
+\[\log p_\theta(x,y)=\underbrace{\log p_\theta(y\mid x)}_{\text{softmax / CE}}+\underbrace{\log p_\theta(x)}_{\text{EBM}}.\]
+Одна сеть задаёт оба распределения. Общий сдвиг логитов не меняет softmax, но меняет энергию изображения.
+\end{block}\src{§3.1, (1)–(4)}
+\end{frame}
+\begin{frame}{Почему maximum likelihood для JEM нестабилен?}
+\[\nabla_\theta\E_{\pd}\log p_\theta(x)= -\E_{\pd}\nabla_\theta E_\theta(x)+\E_{p_\theta}\nabla_\theta E_\theta(x).\]
+\begin{columns}[T]\column{.48\textwidth}\structure{Positive phase}\\Понижаем энергию реальных данных.\column{.48\textwidth}\structure{Negative phase}\\Повышаем энергию там, где модель выделяет слишком много вероятности (в сочетании с первой фазой).\end{columns}
+\medskip Для второго ожидания требуется сэмплирование из $p_\theta$. JEM использует SGLD:
+\[x_{t+1}=x_t-\frac{\alpha}{2}\nabla_x E_\theta(x_t)+\xi_t,\quad \xi_t\sim\mathcal N(0,\alpha I).\]
+\begin{block}{Проблема}Приближённые MCMC-цепочки и нерегулируемые обновления энергии затрудняют стабильное обучение. При $p_\theta=\pd$ две фазы компенсируются.\end{block}\src{§3.1, (5)–(6)}
+\end{frame}
+\begin{frame}{Генеративная часть: BCE вместо maximum likelihood}
+Введём $s_\theta(x)=\sigma(-E_\theta(x))$. Реальным данным соответствует метка 1, контрастивным — 0.
+\[\mathcal L_{\mathrm{BCE}}=-\E_{\pd}\log s_\theta(x)-\E_{p_\theta}\log(1-s_\theta(x)).\]
+При фиксированных отрицательных образцах направление минимизации:
+\[-\nabla_\theta\mathcal L_{\mathrm{BCE}}=-\E_{\pd}[\alpha(x)\nabla_\theta E]+\E_{p_\theta}[\beta(x)\nabla_\theta E],\]
+\[\alpha(x)=1-s_\theta(x),\qquad \beta(x)=s_\theta(x).\]
+\begin{block}{Что изменилось?}Множители лежат в $[0,1]$: уже правильно распознанные образцы дают меньший вклад. Цена — моделирование support, а не полной плотности.\end{block}\src{§3.2, (7)–(8); на практике отрицательные образцы строятся PGD}
+\end{frame}
+\begin{frame}{Как строятся сложные отрицательные образцы?}
+Вместо SGLD — нормализованный градиентный спуск по энергии, стартуя с OOD-изображения:
+\[x_0\sim p_{\mathrm{ood}},\qquad x_{t+1}=x_t-\eta\frac{\nabla_x E_\theta(x_t)}{\|\nabla_x E_\theta(x_t)\|_2},\quad t=0,\dots,T-1.\]
+\begin{center}\begin{tikzpicture}[>=stealth,every node/.style={font=\small,align=center}]
+\node[draw,rounded corners] (a) at (0,0) {OOD / шум};
+\node[draw,rounded corners,fill=lav] (b) at (4,0) {$T$ шагов PGD\\$E_\theta\downarrow$};
+\node[draw,rounded corners] (c) at (8,0) {Сложный negative\\$x_T$};
+\draw[->] (a)--(b);\draw[->] (b)--(c);
+\node[draw,rounded corners,fill=lav!60] (d) at (8,-1.3) {BCE: обновляем $\theta$\\$E_\theta(x_T)\uparrow$};\draw[->] (c)--(d);
+\end{tikzpicture}\end{center}
+\begin{itemize}\item PGD ищет входы, ошибочно получающие низкую энергию; BCE корректирует сеть.
+\item При генерации параметры фиксированы, оптимизируется вход; для класса $y$ используется $E_\theta(x,y)$.
+\item Можно стартовать с шума, но OOD даёт лучшее качество.
+\end{itemize}\src{§3.2, (9); авторская схема}
+\end{frame}
+\begin{frame}{Робастная классификация и неявная регуляризация}
+\[x_{\mathrm{adv}}=\arg\max_{\|x'-x\|_p\le\epsilon}\mathcal L_{\mathrm{CE}}(\theta;x',y),\qquad
+\mathcal L_{\mathrm{AT-CE}}=\E_{(x,y)\sim\pd}[-\log p_\theta(y\mid x_{\mathrm{adv}})].\]
+Внутренняя задача решается PGD; внешняя — минимизацией CE по параметрам.
+\begin{block}{Зачем AT генеративной части?}В AT-EBM использовался явный штраф $R_1\propto\E_{\pd}\|\nabla_x E_\theta(x)\|_2^2$. Авторы утверждают, что AT неявно ограничивает этот штраф и позволяет отказаться от отдельной регуляризации.\end{block}
+Интуиция: робастное обучение препятствует чрезмерной чувствительности к малым изменениям входа. Это не универсальная гарантия для произвольной сети.
+\src{§3.3, (10)–(11); доказательство в Appendix не рассматривается}
+\end{frame}
+\begin{frame}{Собираем всё вместе: Dual Adversarial Training}
+\begin{block}{Итоговый objective}\[\mathcal L(\theta)=\mathcal L_{\mathrm{AT-CE}}(\theta)+\mathcal L_{\mathrm{BCE}}(\theta).\]\end{block}
+\begin{center}\small\begin{tabular}{lll}\toprule & Discriminative AT & Generative AT\\\midrule Старт PGD & реальное $x,y$ & OOD / шум\\Цель по входу & CE $\uparrow$ & энергия $\downarrow$\\Обучение сети & AT-CE & BCE\\Результат & робастность & генерация\\\bottomrule\end{tabular}\end{center}
+\medskip\structure{Отличие от RATIO:} RATIO учит равномерному softmax на атакованных OOD. DAT учит абсолютной энергии через BCE; это разные цели даже при одинаковых вероятностях классов.
+\src{§3.4, (12)–(13)}
+\end{frame}
+\begin{frame}{Зачем разделять обучение на два этапа?}
+BatchNorm в train mode связывает энергию одного изображения со статистиками других объектов батча. Авторы наблюдают осцилляции BCE при совместном обучении.
+\begin{columns}[T]\column{.48\textwidth}\begin{block}{Stage 1: robust classifier}\[\min_\theta\mathcal L_{\mathrm{AT-CE}}\]Обычные normalization layers. Можно взять pretrained robust classifier.\end{block}\column{.48\textwidth}\begin{block}{Stage 2: joint training}\[\min_\theta(\mathcal L_{\mathrm{AT-CE}}+\mathcal L_{\mathrm{BCE}})\]BN: eval mode, статистики фиксированы. LN: без изменений.\end{block}\end{columns}
+\medskip Это позволяет сохранить преимущества нормализации в классификации и уменьшить нестабильность энергетического обучения.
+\src{§3.5}
+\end{frame}
+\begin{frame}{Как проверяется качество модели?}
+\begin{center}\small\begin{tabular}{lll}\toprule Данные & Архитектура & $\ell_2$ budget\\\midrule CIFAR-10/100 & WRN-34-10 & 0.5\\ImageNet $256\times256$ & ResNet-50, WRN-50-4, ConvNeXt-L & 3.0\\\bottomrule\end{tabular}\end{center}
+\begin{columns}[T]\column{.48\textwidth}\structure{Discriminative}\begin{itemize}\item Clean accuracy: обычные входы.\item Robust accuracy: AutoAttack.\end{itemize}\column{.48\textwidth}\structure{Generative}\begin{itemize}\item FID $\downarrow$: расстояние между статистиками признаков.\item IS $\uparrow$: уверенность и разнообразие классов.\end{itemize}\end{columns}
+\begin{block}{Протокол}Основные таблицы: conditional generation. Для ImageNet OOD-инициализация — подмножество Open Images без пересечения меток с ImageNet.\end{block}\src{§4.1–4.2}
+\end{frame}
+\begin{frame}{Результаты: генерация без существенной потери робастности?}
+\small\begin{center}\begin{tabular}{lrrr}\toprule CIFAR-10 & Acc $\uparrow$ & Robust Acc $\uparrow$ & FID $\downarrow$\\\midrule JEM &92.90&40.50&38.40\\SADA-JEM&95.50&31.93&9.41\\EGC&95.90&--&3.30\\RATIO&92.23&76.25&21.96\\Standard AT&92.43&75.73&28.41\\DAT ($T=40$)&91.92&75.75&9.12\\DAT ($T=50$)&90.72&74.65&7.57\\\bottomrule\end{tabular}\end{center}
+\begin{block}{Интерпретация}На CIFAR-10 DAT ($T=40$) улучшает FID относительно AT почти втрое при близкой robust accuracy. На CIFAR-100 компромисс сильнее: DAT ($T=45$) даёт FID 10.73 против 23.59, но clean accuracy 65.76\% против 72.16\%.\end{block}
+\src{§4.3, Table 1; точность в процентах}
+\end{frame}
+\begin{frame}{Масштабирование до ImageNet и ablation study}
+\small\begin{center}\begin{tabular}{lrrrr}\toprule Метод & Acc & Robust Acc & FID & Params\\\midrule EGC&78.90&13.56&6.05&543M\\DAT ResNet-50 ($T=15$)&61.31&39.96&6.87&26M\\DAT WRN-50-4 ($T=30$)&64.45&45.84&6.23&223M\\DAT ConvNeXt-L ($T=110$)&75.78&56.40&3.29&198M\\\midrule ADM-G&--&--&4.59&608M\\LDM-4-G&--&--&3.60&400M\\VAR-d16&--&--&3.30&310M\\DiT-XL/2-G&--&--&2.27&675M\\\bottomrule\end{tabular}\end{center}
+\structure{Ablations:} больше $T$ улучшает FID, но может ухудшать accuracy (CIFAR-10: $9.12\to7.57$, robust $75.75\to74.65$). ConvNeXt-L превосходит более крупную WRN. DAT конкурентоспособен, но не лучший по FID.
+\src{§4.3–4.3.1, Table 2; точность в процентах}
+\end{frame}
+\begin{frame}{Что дают генеративные свойства для объяснений?}
+Visual counterfactual: изменить исходное изображение так, чтобы оно стало похоже на целевой класс, сохранив ограничение на возмущение.
+\[x^*=\arg\min_{\|x'-x\|_2\le\epsilon}E_\theta(x',y_{\mathrm{target}}).\]
+\begin{center}\begin{tikzpicture}[x=0.09cm,y=.55cm]
+\node[anchor=east] at (0,2) {RATIO};\node[anchor=east] at (0,1) {DAT};
+\fill[lav] (0,1.7) rectangle (43.18,2.3);\fill[deep] (0,.7) rectangle (25.53,1.3);
+\node[anchor=west] at (43.18,2) {43.18 ($\epsilon=8$)};\node[anchor=west] at (25.53,1) {25.53 ($\epsilon=4$)};
+\node[anchor=west,font=\scriptsize] at (0,0) {Class-wise FID $\downarrow$, confidence $\approx0.89$};
+\end{tikzpicture}\end{center}
+\begin{itemize}\item Не нужна внешняя diffusion model: используется энергия того же классификатора.\item OOD detection хуже RATIO; calibration зависит от датасета.\end{itemize}\src{§4.3.2, Figure 1; диаграмма по числам из текста}
+\end{frame}
+\begin{frame}{Что получилось и где слабые места}
+\begin{columns}[T]\column{.48\textwidth}\structure{Выводы}\begin{itemize}\item BCE + PGD — альтернатива SGLD для обучения JEM.\item AT обеспечивает робастность и помогает стабилизировать энергию.\item Two-stage training позволяет использовать готовые классификаторы.\item ImageNet: FID 3.29 и robust accuracy 56.40\% в одной сети.\end{itemize}\column{.48\textwidth}\structure{Ограничения}\begin{itemize}\item Support вместо восстановления полной плотности.\item Компромисс accuracy / FID при изменении $T$.\item Лучшие результаты требуют OOD-инициализации.\item Генерация итеративна; OOD detection и calibration не всегда улучшаются.\item FID контрфактуалов не доказывает причинность объяснений.\end{itemize}\end{columns}\src{§5; ограничения по §3.2, §4.3.1–4.3.2 и интерпретация}
+\end{frame}
+\begin{frame}{Литература и два вопроса к аудитории}
+\footnotesize [1] Yin et al. Scalable Energy-Based Models via Adversarial Training. ICLR 2026.\\[2pt]
+[2] Grathwohl et al. Your Classifier is Secretly an Energy Based Model. ICLR 2020.\\[2pt]
+[3] Madry et al. Towards Deep Learning Models Resistant to Adversarial Attacks. ICLR 2018.
+\normalsize\vspace{.5cm}
+\begin{enumerate}\item Почему в maximum likelihood повышение энергии образцов модели не противоречит желанию генерировать реалистичные данные?\item Почему равномерный softmax на OOD (RATIO) не эквивалентен высокой энергии (DAT)?\end{enumerate}
+\vfill\centering\large Спасибо за внимание!
+\end{frame}
+\end{document}
