@@ -11,7 +11,7 @@
 [TG Link](https://t.me/+Qj45JboSkM9jODdi)
 
 
-[Form for Graphical models, Gen. vs discriminative. Deadline: 28.11., 21.00](https://docs.google.com/forms/d/e/1FAIpQLScotAXrKCw6nLosFnCEpIh4nr3rwwuLYd4t211vbG4tUGUuIw/viewform)
+[Form. Deadline: 9.11., 21.00](https://docs.google.com/forms/d/e/1FAIpQLSckwhIHOeTuhfCx5xmKcqSPm9_--iks7lgic9L7-ECJFr45nw/viewform?usp=dialog)
 
 ## Fall 2026
 
@@ -31,7 +31,7 @@
 | 11.11 | -  | 
 | 18.11 | [Graphical models](slides/slides_6_gendisc.pdf)  | 
 | 25.11 |  Technical meeting 3: overview  | 
-| 2.12 | Gaussian processes and SSM   | 
+| 2.12 | Student talks  | 
 | 9.12 | Technical meeting 4: final meeting, final scores | 
 
 
@@ -40,4 +40,4 @@
 
 (tentative plan)
 
-Hyperparameter optimization (SMBO, Gradients), Structure selection, meta-optimization, multi-task, inductive bias, ensembles, latent space 
+Gaussian processes and SSM , symbolic expressions, Hyperparameter optimization (SMBO, Gradients), Structure selection, meta-optimization, multi-task, inductive bias, ensembles, latent space 
