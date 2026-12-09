@@ -1,0 +1,549 @@
+% !TeX program = xelatex
+\documentclass[12pt,a4paper]{article}
+
+\usepackage[a4paper,margin=15mm,top=17mm,bottom=17mm,headsep=18pt,footskip=23pt]{geometry}
+\usepackage{fontspec}
+\usepackage[english,russian]{babel}
+\usepackage{amsmath}
+\usepackage{booktabs,tabularx,array}
+\usepackage{tikz}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usetikzlibrary{arrows.meta}
+
+\IfFontExistsTF{Georgia}{\setmainfont{Georgia}}{\setmainfont{DejaVu Serif}}
+\IfFontExistsTF{Trebuchet MS}{\setsansfont{Trebuchet MS}}{\setsansfont{DejaVu Sans}}
+
+\definecolor{Ink}{HTML}{202C32}
+\definecolor{Muted}{HTML}{4B5F67}
+\definecolor{Grid}{HTML}{D9E3E5}
+\definecolor{Teal}{HTML}{087D6E}
+\definecolor{Mint}{HTML}{E8F4F0}
+\definecolor{Blue}{HTML}{315984}
+\definecolor{Orange}{HTML}{A75729}
+\definecolor{Gray}{HTML}{646775}
+\hypersetup{
+  colorlinks=true,
+  urlcolor=Teal,
+  pdftitle={Как XOR помогает марковским цепям},
+  pdfsubject={Блогпост об эволюционном MCMC по статье Малкольма Стренса}
+}
+\urlstyle{same}
+
+\newcommand{\paperlink}{https://cdn.aaai.org/ICML/2003/ICML03-096.pdf}
+\newcommand{\talklink}{https://github.com/intsystems/BMM/blob/main-26-27/student_talks/sem_1/week_2_evolutionary_mcmc/evolutionary_mcmc_presentation.pdf}
+\newcommand{\quiet}[1]{\textcolor{Muted}{#1}}
+\newenvironment{captionedblock}
+  {\par\noindent\begin{minipage}{\linewidth}}
+  {\end{minipage}\par}
+\newcommand{\figcaption}[1]{\par\noindent{\small\sffamily\color{Muted}#1\par}}
+\newcommand{\plotkey}[2]{%
+  \tikz[baseline=-0.52ex]{\draw[#1] (0,0)--(0.55,0);}%
+  \hspace{0.25em}#2%
+}
+
+\setlength{\parindent}{0pt}
+\setlength{\emergencystretch}{1.4em}
+\setlength{\headheight}{16pt}
+\clubpenalty=10000
+\widowpenalty=10000
+\displaywidowpenalty=10000
+\brokenpenalty=10000
+\setlength{\tabcolsep}{6pt}
+\renewcommand{\arraystretch}{1.15}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\sffamily\color{Muted}Эволюционный MCMC}
+\fancyfoot[R]{\small\sffamily\color{Muted}\thepage}
+\renewcommand{\headrulewidth}{0pt}
+\setcounter{secnumdepth}{0}
+\makeatletter
+\renewcommand{\section}{%
+  \@startsection{section}{1}{0pt}{-0.9em}{0.23em}%
+  {\normalfont\LARGE\sffamily\bfseries\color{Ink}}%
+}
+\makeatother
+
+\tikzset{
+  axis/.style={draw=Muted, line width=0.45pt},
+  gridline/.style={draw=Grid, line width=0.45pt},
+  ticktext/.style={font=\small\sffamily, text=Muted, inner sep=2pt},
+  mutation/.style={color=Blue, line width=1.1pt},
+  crossover/.style={color=Orange, line width=1.1pt, dash pattern=on 1.1pt off 2.2pt},
+  xorline/.style={color=Teal, line width=1.25pt, dash pattern=on 4.5pt off 2.15pt},
+  exhaustive/.style={draw=Gray, line width=1.0pt, dash pattern=on 1pt off 2.3pt},
+  cell/.style={
+    font=\small\ttfamily, minimum size=6.2mm, inner sep=0pt,
+    draw=Grid, fill=white, rounded corners=0.6mm
+  },
+  changed/.style={cell, draw=Teal!55, fill=Mint, text=Teal}
+}
+
+% Each row contains log10(budget), mean, lower whisker, upper whisker.
+\newcommand{\errorseries}[3]{%
+  \draw[#1] plot coordinates {#3};
+  \foreach \x/\mean/\lo/\hi in {#2} {
+    \draw[#1,solid,line width=0.45pt]
+      (\x,\lo)--(\x,\hi)
+      ({\x-.022},\lo)--({\x+.022},\lo)
+      ({\x-.022},\hi)--({\x+.022},\hi);
+    \fill[#1,draw=none] (\x,\mean) circle[radius=1.25pt];
+  }%
+}
+
+\begin{document}
+\color{Ink}
+\thispagestyle{empty}
+\enlargethispage{\baselineskip}
+{\sffamily\bfseries\fontsize{24}{29}\selectfont
+Как XOR помогает марковским цепям\par}
+{\sffamily\large\color{Muted}
+Эволюционный MCMC на битовых строках\par}
+
+\small
+\setlength{\baselineskip}{12.75pt}
+\setlength{\parskip}{0.38em}
+\setlength{\abovedisplayskip}{4pt}
+\setlength{\belowdisplayskip}{4pt}
+\setlength{\abovedisplayshortskip}{1pt}
+\setlength{\belowdisplayshortskip}{3pt}
+Один набор симптомов часто допускает несколько диагнозов.
+Для двух болезней есть четыре гипотезы. У пациента может быть только
+первая болезнь, только вторая, обе или ни одной. Вероятность гипотезы
+с учётом симптомов называют апостериорной. Она зависит от того,
+как часто встречается это сочетание болезней и насколько вероятны
+при нём симптомы. Для 20 болезней сочетаний уже больше миллиона.
+
+Методы Монте-Карло на марковских цепях (MCMC) позволяют оценить
+эти вероятности по выборке. На каждом шаге цепь предлагает новый набор
+болезней и либо принимает его, либо сохраняет текущий. На длинной
+траектории доли посещений наборов приближаются к их апостериорным
+вероятностям. Если первая болезнь присутствует в 700 из 1000 сохранённых
+состояний, её вероятность оценивается в $70\,\%$. В подсчёт входят все
+состояния с этой болезнью, в том числе в сочетании с другими.
+
+В 2003 году Малкольм Стренс предложил запустить сразу несколько цепей
+и использовать различия между их состояниями для построения новых ходов.
+
+\section{Как популяция предлагает ход}
+
+Гипотезу $b$ представим битовой строкой фиксированной длины. Её вероятность
+$\pi(b)$ пропорциональна ненормированному весу $\widetilde{\pi}(b)$.
+
+Пусть $b_i$ — текущее состояние $i$-й из $N$ цепей. Алгоритм рассматривает
+всю популяцию\newline
+\mbox{$\beta=(b_1,\ldots,b_N)$} как состояние одной марковской цепи.
+Её целевое распределение $\Phi$ зададим произведением
+$$
+  \Phi(\beta)=\prod_{i=1}^{N}\pi(b_i).
+$$
+Так у каждой цепи в стационарном режиме получается нужное распределение.
+Действительно, если зафиксировать $b_i$ и просуммировать $\Phi$ по состояниям
+остальных \mbox{цепей, получим}
+$$
+  \sum_{(b_j)_{j\ne i}}\Phi(b_1,\ldots,b_N)
+  =
+  \pi(b_i)\prod_{j\ne i}
+  \underbrace{\left(\sum_{b_j}\pi(b_j)\right)}_{=1}
+  =
+  \pi(b_i).
+$$
+
+На каждом шаге алгоритм случайно выбирает \textbf{оператор предложения}.
+Это правило, по которому из состояний выбранных цепей строится кандидат
+на новое состояние популяции. Обозначим предложенную популяцию через
+$\beta'$, а множество индексов цепей, для которых построены кандидаты, —
+через $S$. Для каждого $i\in S$ предложенное состояние обозначим через $b_i'$.
+
+Предложение $\beta'$ из $\beta$ назовём прямым, а предложение $\beta$ из
+$\beta'$ — обратным. У симметричного оператора вероятности построить этих
+двух кандидатов совпадают. Тогда правило Метрополиса задаёт вероятность
+принять предложенную популяцию
+$$
+  \alpha(\beta,\beta')
+  = \min\!\left(1,\frac{\Phi(\beta')}{\Phi(\beta)}\right)
+  = \min\!\left(1,\prod_{i\in S}\frac{\widetilde{\pi}(b_i')}{\widetilde{\pi}(b_i)}\right).
+$$
+В отношении сокращаются множители остальных цепей и нормировочные
+константы. Симметричное предложение вместе с этим правилом сохраняет $\Phi$.
+
+После шага алгоритм равновероятно выбирает одну цепь из всей популяции
+и записывает её состояние. Поскольку в стационарном режиме у каждой цепи
+распределение $\pi$, записанная гипотеза тоже распределена по $\pi$.
+
+\section{Мутация и скрещивание}
+
+Мутация и скрещивание пришли из генетических алгоритмов, где новые гипотезы
+строят из уже имеющихся битовых строк. При мутации равновероятно выбирают
+одну цепь и независимо переворачивают каждый бит её гипотезы с вероятностью
+$\rho$. Например, переворот третьего бита превращает $0011$ в $0001$.
+
+Тот же набор переворотов возвращает исходную строку. Поскольку вероятность
+выбрать цепь и этот набор битов одинакова в обоих направлениях, предложение
+симметрично. При $0<\rho<1$ любой набор переворотов имеет положительную
+вероятность. Поэтому, если алгоритм иногда выбирает мутацию, он может
+добраться до любой комбинации гипотез с положительным весом.
+
+При скрещивании равновероятно выбирают две разные цепи и в каждом разряде
+независимо с вероятностью $1/2$ меняют их биты местами. Например, обмен
+последними двумя битами строк $0011$ и $1100$ даёт $0000$ и $1111$.
+Повторный обмен в тех же разрядах возвращает исходную пару. Пара цепей
+и разряды выбираются по одному правилу в обеих популяциях, поэтому
+предложение симметрично. Правило Метрополиса применяется к двум кандидатам
+вместе.
+
+\section{Оператор XOR}
+
+Автор предлагает использовать XOR, чтобы построить кандидата на новое
+состояние одной цепи по состояниям двух других. Равновероятно выбираем три разные цепи с индексами
+$i,j,k$ и предлагаем обновить цепь $i$, поэтому $S=\{i\}$. По состояниям двух
+других цепей строим маску \mbox{$d=b_j\oplus b_k$} и получаем кандидата
+\mbox{$b_i'=b_i\oplus d$}.
+
+\begin{captionedblock}
+{\centering
+\begin{tikzpicture}[x=7.1mm,y=8.6mm]
+  \foreach \bit [count=\x from 0] in {0,0,0,1,0,1} {
+    \node[cell] at (\x,2) {\bit};
+  }
+  \foreach \bit [count=\x from 0] in {1,1,1,1,0,1} {
+    \ifnum\x<3
+      \node[changed] at (\x,1) {\bit};
+    \else
+      \node[cell] at (\x,1) {\bit};
+    \fi
+  }
+  \foreach \bit [count=\x from 0] in {1,1,1,0,0,0} {
+    \ifnum\x<3
+      \node[changed] at (\x,0) {\bit};
+    \else
+      \node[cell] at (\x,0) {\bit};
+    \fi
+  }
+  \foreach \bit [count=\x from 9] in {0,0,0,0,1,0} {
+    \node[cell] at (\x,2) {\bit};
+  }
+  \foreach \bit [count=\x from 9] in {1,1,1,0,1,0} {
+    \ifnum\x<12
+      \node[changed] at (\x,0) {\bit};
+    \else
+      \node[cell] at (\x,0) {\bit};
+    \fi
+  }
+  \node[anchor=east] at (-0.65,2) {$b_j$};
+  \node[anchor=east] at (-0.65,1) {$b_k$};
+  \node[anchor=east,text=Teal] at (-0.65,0) {$d$};
+  \node[anchor=east] at (8.35,2) {$b_i$};
+  \node[anchor=east,text=Teal] at (8.35,0) {$b_i'$};
+  \draw[gridline] (-0.46,0.49)--(5.46,0.49);
+  \draw[Teal,line width=1.0pt,-{Stealth[length=2mm]}]
+    (11.5,1.55)--(11.5,0.50)
+    node[midway,right,font=\small\sffamily] {XOR с $d$};
+\end{tikzpicture}\par}
+\figcaption{Доноры слева задают маску $111\,000$. Справа она меняет первые три
+бита гипотезы целиком и сохраняет остальные.}
+\end{captionedblock}
+
+Из предложенной популяции тот же выбор цепей даёт маску $d$. Применим её
+к кандидату и получим исходное состояние.
+$$
+  b_i'\oplus d
+  =
+  (b_i\oplus d)\oplus d
+  =
+  b_i\oplus(d\oplus d)
+  =
+  b_i.
+$$
+При равновероятном выборе троек предложение XOR симметрично.
+
+Чтобы вычислить вероятность принятия, нужны веса кандидатов и гипотез,
+которые они заменят. Веса текущих гипотез уже рассчитаны, поэтому число
+новых вычислений $\widetilde{\pi}$ равно числу кандидатов.
+
+{\small\setlength{\tabcolsep}{5pt}
+\begin{tabularx}{\linewidth}{@{}Xr@{}}
+  \toprule
+  \sffamily\bfseries Оператор & \sffamily\bfseries Новых вычислений $\widetilde{\pi}$ на предложение \\
+  \midrule
+  Мутация & 1 \\
+  Скрещивание & 2 \\
+  XOR & 1 \\
+  \bottomrule
+\end{tabularx}\par}
+
+\section{Пример. Переход между модами}
+
+Рассмотрим следующую постановку. Пусть каждая гипотеза представляется
+строкой из шести битов, причём её вес определяется префиксом из первых
+трёх битов. Префиксы $000$ и $111$ задают две моды. Гипотезы в этих модах
+имеют вес $1$, а остальные — $0{,}02$.
+
+\begin{captionedblock}
+{\centering
+\begin{tikzpicture}[x=3.65cm,y=2.40cm]
+  \fill[Mint] (-0.35,-0.10) rectangle (3.40,1.63);
+  \foreach \y/\value in {0.02/{0{,}02},1/1} {
+    \draw[gridline,draw=Teal!18] (-0.05,\y)--(3.12,\y);
+    \node[ticktext,anchor=east] at (-0.07,\y) {$\value$};
+  }
+  \node[ticktext,anchor=west] at (-0.07,1.48) {Вес гипотезы};
+  \draw[Blue,line width=1.2pt,-{Stealth[length=2.3mm]}]
+    (0.03,0.96)--(0.97,0.05);
+  \draw[Blue,line width=1.2pt,-{Stealth[length=2.3mm]}]
+    (1.06,0.02)--(1.94,0.02);
+  \draw[Blue,line width=1.2pt,-{Stealth[length=2.3mm]}]
+    (2.03,0.05)--(2.97,0.96);
+  \draw[Teal,line width=1.35pt,-{Stealth[length=2.6mm]}]
+    (0.06,1.03) .. controls (0.68,1.44) and (2.32,1.44) .. (2.94,1.03);
+  \node[font=\small\sffamily\bfseries,text=Teal] at (1.5,1.44) {Прыжок XOR};
+  \node[font=\small\sffamily,text=Blue] at (1.5,0.40) {Маршрут по одному биту};
+  \foreach \x/\code/\y in {0/000/1,1/100/0.02,2/110/0.02,3/111/1} {
+    \fill[Ink] (\x,\y) circle[radius=2.2pt];
+    \node[font=\small\ttfamily,anchor=north] at (\x,-0.11) {\code};
+  }
+\end{tikzpicture}\par}
+\figcaption{По горизонтали записаны префиксы. Вес гипотезы читается по высоте точки.}
+\end{captionedblock}
+
+Синие стрелки показывают маршрут по одному биту. На ходе $000\to100$
+вес падает с $1$ до $0{,}02$. По правилу Метрополиса вероятность принятия
+этого хода равна $0{,}02/1=2\,\%$.
+
+Пусть у обновляемой гипотезы префикс $000$, а у трёх остальных —
+$101$, $010$ и $111$. Случайно выбираем две из них. Если выпали $101$ и $010$,
+их XOR даёт маску \mbox{$d=101\oplus010=111$}. Применяем эту маску
+к текущему префиксу и получаем $000\oplus d=111$.
+
+Маску $111$ даёт ровно одна из трёх равновероятных пар. У кандидата
+тот же вес, что и у текущей гипотезы, поэтому он принимается с вероятностью $1$.
+Значит, в этой популяции \textbf{вероятность прямого перехода за одно
+XOR-обновление равна $1/3$}. При мутации нужно независимо перевернуть
+все три бита префикса, поэтому при вероятности переворота $\rho=0{,}05$
+на бит тот же переход происходит с вероятностью $\rho^3=1/8000$.
+
+\section{Что быстрее при равном бюджете}
+
+Автор сгенерировал 40 задач на основе диагностической модели QMR-DT
+(двухуровневой байесовской сети, связывающей заболевания с наблюдаемыми
+признаками).
+В каждой задаче 20 скрытых болезней могли объяснить 80 наблюдаемых
+признаков. Обозначим через $x$ вектор значений наблюдаемых признаков.
+По этим данным алгоритм строил выборку из апостериорного распределения
+\mbox{$\pi(b)=P(b\mid x)$} по возможным сочетаниям болезней. Бит $b_\ell$
+равен единице, если болезнь с индексом $\ell$ присутствует в гипотезе.
+
+Перебором $2^{20}$ состояний находили вектор точных вероятностей $\mu$
+с компонентами $\mu_\ell=P(b_\ell=1\mid x)$. В векторе оценок
+$\widehat{\mu}$ компоненту $\widehat{\mu}_\ell$ считали как долю выборки
+с $b_\ell=1$. Для положительных оценок ошибку $E$ вычисляли по формуле
+$$
+  E(\mu,\widehat{\mu})
+  =\sum_{\ell=1}^{20}
+     (\mu_\ell-\widehat{\mu}_\ell)
+     \bigl(\log_2\mu_\ell-\log_2\widehat{\mu}_\ell\bigr).
+$$
+При совпадении вероятностей $E=0$. По горизонтали отложено число
+вычислений веса гипотезы. В смешанных схемах два оператора получают
+в среднем по половине этого бюджета.
+
+\begin{captionedblock}
+{\small
+\begin{tabularx}{\linewidth}{@{}Xccc@{}}
+  \toprule
+  \sffamily\bfseries Схема &
+  \sffamily\bfseries Мутация &
+  \sffamily\bfseries Скрещивание &
+  \sffamily\bfseries XOR \\
+  \midrule
+  Только мутация & $1$ & $0$ & $0$ \\
+  Мутация + скрещивание & $2/3$ & $1/3$ & $0$ \\
+  Мутация + XOR & $1/2$ & $0$ & $1/2$ \\
+  \bottomrule
+\end{tabularx}\par}
+\figcaption{Вероятности выбора оператора на одном обновлении популяции.
+\href{\paperlink\#page=5}{Стренс (2003), табл.~1}.}
+\end{captionedblock}
+
+\begin{captionedblock}
+{\centering
+{\small\sffamily
+  \plotkey{mutation}{Мутация}\hspace{1.0em}%
+  \plotkey{crossover}{Мутация + скрещивание}\hspace{1.0em}%
+  \plotkey{xorline}{Мутация + XOR}\par}
+\vspace{2mm}
+\begin{tikzpicture}[x=4.2cm,y=3.1mm]
+  \foreach \y in {0,2,...,12} {
+    \draw[gridline] (2,\y)--(5,\y);
+    \node[ticktext,anchor=east] at (1.97,\y) {\y};
+  }
+  \foreach \x in {2,3,4,5} {
+    \draw[gridline] (\x,0)--(\x,12.4);
+    \node[ticktext,anchor=north] at (\x,-0.12) {$10^{\x}$};
+  }
+  \draw[axis] (2,12.4)--(2,0)--(5,0);
+  \node[ticktext,anchor=south west] at (1.97,12.6) {Ошибка $E$};
+  \node[ticktext,anchor=north] at (3.5,-1.7) {Вычисления веса гипотезы};
+  \errorseries{mutation}{
+    2.408/10.87/10.25/11.51, 2.709/7.67/7.19/8.14,
+    3.010/4.74/4.41/5.07, 3.311/1.89/1.75/2.05,
+    3.612/0.46/0.43/0.49, 3.913/0.13/0.12/0.14,
+    4.214/0.07/0.07/0.07, 4.515/0.04/0.03/0.04, 4.816/0.02/0.02/0.02
+  }{
+    (2.408,10.87) (2.709,7.67) (3.010,4.74) (3.311,1.89)
+    (3.612,0.46) (3.913,0.13) (4.214,0.07) (4.515,0.04) (4.816,0.02)
+  }
+  \errorseries{crossover}{
+    2.408/11.57/10.97/12.17, 2.709/9.64/9.12/10.16,
+    3.010/7.42/7.01/7.82, 3.311/4.50/4.23/4.78,
+    3.612/1.73/1.61/1.86, 3.913/0.37/0.35/0.40,
+    4.214/0.13/0.12/0.13, 4.515/0.07/0.07/0.08, 4.816/0.03/0.03/0.04
+  }{
+    (2.408,11.57) (2.709,9.64) (3.010,7.42) (3.311,4.50)
+    (3.612,1.73) (3.913,0.37) (4.214,0.13) (4.515,0.07) (4.816,0.03)
+  }
+  \errorseries{xorline}{
+    2.408/9.01/8.46/9.58, 2.709/5.27/4.90/5.64,
+    3.010/2.96/2.72/3.21, 3.311/1.19/1.08/1.31,
+    3.612/0.31/0.28/0.34, 3.913/0.11/0.10/0.12,
+    4.214/0.07/0.07/0.08, 4.515/0.03/0.03/0.03, 4.816/0.02/0.02/0.02
+  }{
+    (2.408,9.01) (2.709,5.27) (3.010,2.96) (3.311,1.19)
+    (3.612,0.31) (3.913,0.11) (4.214,0.07) (4.515,0.03) (4.816,0.02)
+  }
+\end{tikzpicture}\par}
+\figcaption{Среднее и стандартная ошибка по 40 задачам. Координаты
+приблизительно восстановлены из векторного графика.
+\href{\paperlink\#page=6}{Стренс (2003), рис.~2}.}
+\end{captionedblock}
+
+После 1024 вычислений схема с XOR дала ошибку на \textbf{38\,\% ниже},
+чем одна мутация. Скрещивание на этом бюджете увеличило ошибку.
+По предположению автора, два вычисления на одно скрещивание
+оказались слишком высокой ценой за такой ход.
+
+\section{Длина прогона и размер популяции}
+
+Чтобы проверить, сохраняется ли выигрыш от XOR при большом бюджете,
+автор сравнил мутацию и схему «мутация + XOR» на прогонах до миллиона
+вычислений веса гипотезы. К концу прогона ошибки двух схем сближаются.
+
+\begin{captionedblock}
+{\centering
+{\small\sffamily
+  \plotkey{mutation}{Мутация}\hspace{1.1em}%
+  \plotkey{xorline}{Мутация + XOR}\hspace{1.1em}%
+  \plotkey{exhaustive}{Перебор}\par}
+\vspace{1mm}
+\begin{tikzpicture}[x=3.12cm,y=8.0mm]
+  \foreach \y in {-3,-2,...,2} {
+    \draw[gridline] (2,\y)--(6,\y);
+    \node[ticktext,anchor=east] at (1.97,\y) {$10^{\y}$};
+  }
+  \foreach \x in {2,3,...,6} {
+    \draw[gridline] (\x,-3)--(\x,2);
+    \node[ticktext,anchor=north] at (\x,-3.04) {$10^{\x}$};
+  }
+  \draw[axis] (2,2)--(2,-3)--(6,-3);
+  \node[ticktext,anchor=south west] at (1.96,2.05) {Ошибка $E$};
+  \node[ticktext,anchor=north] at (4,-3.66) {Вычисления веса гипотезы};
+  \draw[mutation] plot coordinates {
+    (2.408,1.037) (2.709,0.884) (3.010,0.677) (3.311,0.278) (3.612,-0.340)
+    (3.913,-0.891) (4.214,-1.140) (4.515,-1.440) (4.816,-1.710)
+    (5.118,-2.007) (5.419,-2.289) (5.720,-2.586) (6,-2.862)
+  };
+  \draw[xorline] plot coordinates {
+    (2.408,0.952) (2.709,0.722) (3.010,0.468) (3.311,0.070) (3.612,-0.509)
+    (3.913,-0.945) (4.214,-1.134) (4.515,-1.476) (4.816,-1.736)
+    (5.118,-2.088) (5.419,-2.394) (5.720,-2.658) (6,-2.929)
+  };
+  \draw[exhaustive] plot coordinates {
+    (2.408,0.682) (2.709,0.506) (3.010,0.315) (3.311,0.232) (3.612,0.085)
+    (3.913,-0.134) (4.214,-0.361) (4.515,-0.619) (4.816,-0.833)
+    (5.118,-1.157) (5.419,-1.555) (5.720,-1.958) (5.797,-2.992)
+  };
+\end{tikzpicture}\par}
+\figcaption{Логарифмические шкалы. Кривые приблизительно восстановлены
+по рисунку. Перебор даёт точные вероятности после обхода всех $2^{20}$
+состояний. \href{\paperlink\#page=7}{Стренс (2003), рис.~3}.}
+\end{captionedblock}
+
+В отдельном эксперименте автор использовал схему «мутация + XOR»
+и менял число цепей $N$ в популяции. Среди шести проверенных размеров
+на коротких прогонах наименьшую ошибку дала популяция из 12 цепей.
+После примерно $10^4$ вычислений веса различия между размерами стали
+небольшими.
+
+По предположению автора, результат для 12 цепей связан с двумя эффектами.
+Чем больше цепей в популяции, тем больше пар гипотез доступно для
+построения маски XOR и тем меньше попыток обновления в среднем приходится
+на каждую цепь \mbox{при том же бюджете}.
+
+\section{Пример. Задача о восьми ферзях}
+
+\begin{minipage}[t]{0.69\linewidth}
+\vspace{0pt}
+\setlength{\baselineskip}{12.3pt}
+\setlength{\parskip}{0.38em}
+На шахматной доске $8\times 8$ нужно расставить восемь ферзей без
+конфликтов. Два ферзя конфликтуют, если стоят на одной горизонтали,
+вертикали или диагонали. Одна расстановка без конфликтов показана
+на рисунке.
+
+В решении каждый столбец занят одним ферзём, поэтому достаточно
+указать по одному номеру строки на столбец. Строки нумеруем сверху
+вниз от $0$ до $7$. Номера записываем тремя битами в порядке столбцов
+слева направо. Так получаем 24-битный код расстановки $b$. Ищем $b$
+с~\mbox{$H(b)=0$}, где $H(b)$ — число конфликтующих пар ферзей.
+
+Для поиска решения применим имитацию отжига. В схеме \mbox{«мутация + XOR»}
+на шаге XOR выбираем три разные цепи с индексами $i,j,k$ и предлагаем
+для цепи $i$ расстановку с кодом \mbox{$b_i'=b_i\oplus(b_j\oplus b_k)$}.
+Маска действует на все восемь троек битов, поэтому за один ход можно
+поменять строки сразу нескольких ферзей.
+\end{minipage}\hfill
+\begin{minipage}[t]{0.30\linewidth}
+\vspace{0pt}
+\centering
+\begin{tikzpicture}[x=5.4mm,y=5.4mm]
+  \foreach \x in {0,...,7} {
+    \foreach \y in {0,...,7} {
+      \ifodd\numexpr\x+\y\relax
+        \fill[Teal!15] (\x,\y) rectangle ++(1,1);
+      \else
+        \fill[Teal!3] (\x,\y) rectangle ++(1,1);
+      \fi
+    }
+  }
+  \draw[axis] (0,0) rectangle (8,8);
+  \foreach \y [count=\x from 0] in {1,5,8,6,3,7,2,4} {
+    \fill[Teal] (\x + 0.5,\y - 0.5) circle[radius=1.85mm];
+    \node[font=\scriptsize\sffamily\bfseries,text=white]
+      at (\x + 0.5,\y - 0.5) {Ф};
+  }
+\end{tikzpicture}\par
+{\small\sffamily\color{Muted}Восемь ферзей без конфликтов\par}
+\end{minipage}
+
+После этого считаем число конфликтующих пар в новой расстановке.
+Чтобы решить, принять ли её, правило Метрополиса сравнивает веса текущей
+и предложенной расстановок при температуре $T>0$
+$$
+  \pi_T(b)\propto \exp\!\left(-\frac{H(b)}{T}\right).
+$$
+По мере снижения температуры вероятность сосредоточивается на
+расстановках без конфликтов. В эксперименте автор использовал популяцию
+из 24 цепей и линейно снижал температуру в течение $2^{16}$ шагов.
+Каждая из трёх схем находила решение более чем в $99\,\%$ запусков.
+
+{\footnotesize\sffamily
+  \setlength{\parskip}{2pt}
+  \noindent\textcolor{Grid}{\rule{\linewidth}{0.6pt}}\par
+  M.\,J.\,A. Strens.
+  \href{\paperlink}{Evolutionary MCMC Sampling and Optimization in Discrete Spaces}.
+  ICML 2003, с.~736–743.\par
+  \href{\talklink}{Слайды семинара BMM по статье}.\par
+}
+
+\end{document}
+
