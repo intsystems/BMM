@@ -14,7 +14,7 @@
 
 # Variational inference
 * [Functional Variational Inference for Bayesian Neural Networks](https://arxiv.org/pdf/1903.05779): [reporter: Георгий Чирков]
-* [Variational Learning of Fractional Posteriors](https://icml.cc/virtual/2025/poster/45695): [reporter: your name]
+* [Variational Learning of Fractional Posteriors](https://icml.cc/virtual/2025/poster/45695) [reporter: Дементьев Сергей] — [слайды](student_talks/sem_1/BMM_26_Dementiev_Fractional_Posteriors.pdf)
 
 # Tech. meeting 2 
 * [The Description Length of Deep Learning Models](https://arxiv.org/pdf/1802.07044) [reporter: Алябушев Павел]
