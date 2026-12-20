@@ -39,7 +39,7 @@
 * volunteer:  Alex Kravatsky
 
 # GP and SSM
-* [Transformers Can Do Bayesian Inference](https://arxiv.org/abs/2112.10510) [reporter: Данила Черноусов] — [слайды](student_talks/sem_1/BMM26_Chernousov_PFN.pdf)
+* [Transformers Can Do Bayesian Inference](https://arxiv.org/abs/2112.10510) [reporter: Данила Черноусов] — [слайды](student_talks/sem_1/BMM26_Chernousov_PFN.pdf), [блогпост](student_talks/sem_1/chernousov_pfn/blogpost/BMM26_Chernousov_PFN_blogpost.pdf)
 * volunteer: Иконников Марк
 * volunteer: Дементьев Сергей
 * volunteer: Даниил Казачков
