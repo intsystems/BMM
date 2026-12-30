@@ -43,7 +43,7 @@
 Gaussian processes and SSM , symbolic expressions, Hyperparameter optimization (SMBO, Gradients), Structure selection, meta-optimization, multi-task, inductive bias, ensembles, latent space 
 
 # Results
-# Talks and blog-posts
+## Talks and blog-posts
 - Alexey Ponamarev: [Inconsistency of Bayesian Inference for Misspecified Linear Models, and a Proposal for Repairing It](https://github.com/intsystems/BMM/blob/main-26-27/student_talks/sem_1/BMM_26_Ponamarev_SafeBayes.pdf), [blog post](https://habr.com/ru/sandbox/320446/)
 - Lina Gorbunova: [Weak Informativity and the Information in One Prior Relative to Another](https://github.com/intsystems/BMM/blob/main-26-27/student_talks/sem_1/week_3_prior/BMM_unweak_presentation.pdf)
 - Alexandr Udeneev: [Evolutionary MCMC Sampling and Optimization in Discrete Spaces](https://github.com/intsystems/BMM/blob/main-26-27/student_talks/sem_1/week_2_evolutionary_mcmc/evolutionary_mcmc_presentation.pdf), [blog post](https://intsystems.github.io/materials/blog/evolutionary-mcmc/)
@@ -60,3 +60,8 @@ Gaussian processes and SSM , symbolic expressions, Hyperparameter optimization (
 - George Chirkov: [Scalable Energy-Based Models via Adversarial Training: Unifying Discrimination and Generation](https://github.com/intsystems/BMM/blob/main-26-27/student_talks/sem_1/week_10_dat/dat.pdf)
 - Danila Chernousov: [Transformers Can Do Bayesian Inference](https://github.com/intsystems/BMM/blob/main-26-27/student_talks/sem_1/BMM26_Chernousov_PFN.pdf), [blog post](https://intsystems.github.io/materials/blog/transformers-bayesian-inference/)
 - Alexey Kravatskiy: [Phase Transitions in Bayesian Learning](https://github.com/intsystems/BMM/blob/main-26-27/student_talks/sem_1/statistical-physics.pdf)
+
+## Libraries
+* [remix](https://github.com/intsystems/remix): a PyTorch library for Monte Carlo gradient estimation with finite mixture distributions.
+* [dl-complexity](https://github.com/intsystems/dl-complexity): a PyTorch library and experimental toolkit for comparing measures of deep learning model complexity.
+* [episynth](https://github.com/intsystems/episynth): Epiplexity and transfer in synthetic time-series pretraining.
